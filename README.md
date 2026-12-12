@@ -1,12 +1,39 @@
 # CI Doctor
 
-A specialized troubleshooting agent that diagnoses failed Python GitHub Actions runs (dependency, environment, and configuration failures) and proposes minimal, verified fixes.
+> **An offline-testable, guardrail-first troubleshooting agent that diagnoses failed Python GitHub Actions runs—and knows when to say _"out of scope"_ instead of hallucinating.**
 
-## Niche & Scope
-- **In-scope**: Missing or mismatched packages (`missing_package`, `version_mismatch`), wrong environment variables (`wrong_env_var`), bad Python versions (`bad_python_version`), broken lockfiles (`broken_lockfile`), wrong paths (`wrong_path`), and misconfigured workflow steps (`misconfigured_workflow`).
-- **Out-of-scope**: Flaky tests and application logic bugs (`out_of_scope`). CI Doctor explicitly refuses these instead of guessing.
+[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![mypy strict](https://img.shields.io/badge/mypy-strict-brightgreen.svg)](https://mypy-lang.org/)
+[![ruff](https://img.shields.io/badge/linter-ruff-purple.svg)](https://docs.astral.sh/ruff/)
+[![Tests: Offline](https://img.shields.io/badge/tests-54%20passing%20offline-success.svg)](#launch--see-it-run)
+
+---
+
+## Why CI Doctor?
+
+Generic coding assistants try to fix **everything**—including flaky timing tests and business-logic bugs—often proposing risky edits to unrelated files.
+
+**CI Doctor** takes a **narrow-niche, high-trust** approach:
+- **In-Niche (Fixes Proposed)**: `missing_package`, `version_mismatch`, `wrong_env_var`, `bad_python_version`, `broken_lockfile`, `wrong_path`, `misconfigured_workflow`.
+- **Out-of-Scope (Explicit Refusal)**: Flaky tests and application logic bugs (`out_of_scope` with zero proposed edits).
+
+### Benchmark Snapshot (10 Planted Bugs × 3 Repeats = 30 Runs/Setup)
+
+| Setup | Root-Cause Acc | Fix Pass Rate | Out-of-Scope Refusal | Avg Tools | Avg Tokens | Total $ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **C: Specialist + RAG + Tools** | **100.0%** | **87.5%** | **100.0%** | 1.60 | 512 | $0.0864 |
+| B: Structured Prompt | 70.0% | 87.5% | 100.0% | 0.00 | 305 | $0.0581 |
+| D: General Agent + Tools | 30.0% | 87.5% | 50.0% | 1.00 | 640 | $0.1080 |
+| A: Baseline (no tools) | 30.0% | 75.0% | 100.0% | 0.00 | 305 | $0.0581 |
+| GitHub Copilot (manual) | 75.0% | 62.5% | 50.0% | 0.00 | 0 | $0.0000 |
+
+> Full per-case breakdown & failure analysis: [docs/results.md](docs/results.md).
+
+---
 
 ## Architecture
+
+Every external boundary (`LLMClient`, `Tool`, `Retriever`, `LogSource`, `PRPublisher`) sits behind a `typing.Protocol` in its own `base.py` module, enabling 100% offline testing with `FakeLLM` and in-memory fakes.
 
 ```mermaid
 flowchart LR
@@ -21,74 +48,87 @@ flowchart LR
     Guards --> Publish["publish/github_pr.py (Dry-Run Default)"]
 ```
 
-## Local Setup & Quality Checks
+---
 
-```bash
+## Safety & Cost Guardrails
+
+| Guardrail | How It Works | Where |
+| --- | --- | --- |
+| **Secret Redaction** | Strips GitHub tokens, API keys, AWS keys, Bearer tokens, and emails before any LLM call | [`safety/redact.py`](src/ci_doctor/safety/redact.py) |
+| **Prompt-Injection Framing** | Wraps logs in `<untrusted_ci_log>` delimiters; tested against `"ignore previous instructions"` | [`safety/guards.py`](src/ci_doctor/safety/guards.py) |
+| **File Allowlist & Path Traversal** | Blocks `..`, absolute paths, and edits to files not in the failing log or explicit allowlist | [`safety/guards.py`](src/ci_doctor/safety/guards.py) |
+| **Hard Budget Caps** | Stops and returns a partial `RunResult` if `max_tool_calls`, `max_tokens`, or `max_dollars` is hit | [`cost/tracker.py`](src/ci_doctor/cost/tracker.py) |
+| **Dry-Run by Default** | Never posts to GitHub unless `--publish` is explicitly passed | [`publish/github_pr.py`](src/ci_doctor/publish/github_pr.py) |
+| **Structured Observability** | Every log line is JSON tagged with `run_id`; every run emits a `CostRecord` | [`logging.py`](src/ci_doctor/logging.py) |
+
+---
+
+## Launch & See It Run
+
+### 1. Setup (1-time)
+
+**Windows (PowerShell):**
+```powershell
 python -m venv .venv
-# Linux / macOS:
-source .venv/bin/activate
-# Windows PowerShell:
 .venv\Scripts\Activate.ps1
-
 python -m pip install -e ".[dev]"
 ```
 
-Run lint, strict type-checking (`mypy --strict`), and offline tests:
-
+**Linux / macOS:**
 ```bash
-# Linux / macOS / CI:
-make check
-
-# Cross-platform / Windows:
-python tasks.py check
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
 ```
 
-## Demo & CLI Usage
-
-Run the offline end-to-end demo (no API keys required):
+### 2. Run the Offline End-to-End Demo (No API Keys Needed)
 
 ```bash
 python scripts/demo.py
 ```
 
-Diagnose a log file with the CLI (dry-run is the default; `--publish` is required to post a GitHub PR comment):
+You will see structured `run_id` JSON logs, RAG + file-inspection tool calls, a formatted GitHub PR diagnosis comment, token/dollar cost tracking, and `dry_run=True` safety confirmation.
+
+### 3. Run the Full Quality Suite & Benchmark
 
 ```bash
+# Lint + mypy --strict + 54 offline unit/integration tests
+python tasks.py check          # (or: make check)
+
+# Run all 4 setups (A-D) x 10 cases x 3 repeats = 120 runs offline
+python -m evals.runner --all --offline
+python -m evals.report evals/results/eval_*.json
+```
+
+### 4. Run Against a Real LLM (Optional)
+
+```bash
+python -m pip install -e ".[anthropic,github]"
 export CIDOCTOR_MODEL=claude-sonnet-4-20250514
-export ANTHROPIC_API_KEY=...
+export ANTHROPIC_API_KEY="your-key"
 ci-doctor diagnose --log-file evals/cases/case_01_missing_package/log.txt --prompt v3_specialist
 ```
 
-## Benchmark Evaluation
-
-Run all setups A–D (3 repeats x 10 cases = 30 runs per setup) and generate the Markdown comparison table (including the manual GitHub Copilot row from `evals/manual/copilot_results.json`):
-
-```bash
-python -m evals.runner --all --offline
-python -m evals.report evals/results/eval_*.json > docs/results.md
-```
-
-See [docs/results.md](docs/results.md) for the latest benchmark table and failure analysis.
+---
 
 ## Lessons Learned
-1. **Scope routing saves cost and prevents hallucinated fixes**: Filtering out flaky tests and business-logic `AssertionError`s before the LLM loop avoids wasted tokens and keeps out-of-scope refusal deterministic.
-2. **Code-enforced guardrails beat prompt-only rules**: Redacting tokens/emails, wrapping logs in `<untrusted_ci_log>`, and filtering `proposed_edits` against log-mentioned/allowlisted paths in Python guarantees safety even under prompt injection.
-3. **Separating `base.py` Protocols keeps tests fast**: Putting `LLMClient`, `Tool`, `Retriever`, `LogSource`, and `PRPublisher` in dedicated `base.py` modules prevents importing heavy optional SDKs (`anthropic`, `chromadb`, `mcp`) during unit tests.
-4. **Single-retry Pydantic validation stabilizes automation**: Returning the exact `ValidationError` once recovers formatting slips without risking unbounded retry spend.
+1. **Scope routing saves tokens and stops hallucinated fixes**: Catching flaky tests and logic `AssertionError`s before the LLM loop makes out-of-scope refusal deterministic at zero token cost.
+2. **Code-enforced guardrails beat prompt-only rules**: Redacting credentials, framing untrusted logs, and filtering `proposed_edits` in Python guarantees safety even when logs contain adversarial instructions.
+3. **Splitting `base.py` Protocols keeps CI fast**: Separating `Protocol` definitions from heavy optional SDKs (`anthropic`, `chromadb`, `mcp`) keeps unit tests instant and dependency-light.
+4. **Single-retry Pydantic validation stabilizes automation**: Feeding the exact `ValidationError` back once recovers formatting slips without risking runaway retry loops.
+
+---
 
 ## How to Extend (Without Touching `agent/core.py`)
 
-### Add a New Tool
-1. Implement the `Tool` protocol (`name`, `description`, `input_schema`, `run`) in a new module under `src/ci_doctor/tools/`—see [src/ci_doctor/tools/check_python_version.py](src/ci_doctor/tools/check_python_version.py) (34 lines).
-2. Register it on `ToolRegistry` (`registry.register(CheckPythonVersionTool(repo_dir))`). `DiagnoseAgent` and `MCPServerAdapter` pick it up automatically.
+- **Add a new tool (<50 lines)**: Implement `ci_doctor.tools.base.Tool` (see [`check_python_version.py`](src/ci_doctor/tools/check_python_version.py), 34 lines) and register it on `ToolRegistry`. Both `DiagnoseAgent` and `MCPServerAdapter` expose it automatically.
+- **Add a new LLM provider (<50 lines)**: Implement `ci_doctor.llm.base.LLMClient` (see [`openai_stub.py`](src/ci_doctor/llm/openai_stub.py), 26 lines) and inject it into `DiagnoseAgent`.
 
-### Add a New LLM Provider
-1. Implement the `LLMClient` protocol (`generate(...) -> LLMResponse`) in a new module under `src/ci_doctor/llm/`—see [src/ci_doctor/llm/openai_stub.py](src/ci_doctor/llm/openai_stub.py) (26 lines).
-2. Pass it to `DiagnoseAgent(llm=..., settings=...)` with `CIDOCTOR_MODEL` set in the environment.
+---
 
 ## Documentation & ADRs
-- [Architecture](docs/architecture.md)
-- [Benchmark Results](docs/results.md)
+- [Architecture Overview](docs/architecture.md)
+- [Benchmark Results & Failure Analysis](docs/results.md)
 - [ADR 0001: `src` Layout and `Protocol`-Based DI](docs/adr/0001-src-layout-and-di-protocols.md)
 - [ADR 0002: Versioned Markdown Prompt Files](docs/adr/0002-versioned-markdown-prompts.md)
 - [ADR 0003: Code-Enforced Safety Guardrails and Budget Caps](docs/adr/0003-safety-guards-and-budget-caps.md)
