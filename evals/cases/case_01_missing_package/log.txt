@@ -1,0 +1,11 @@
+Run: pytest tests/ (via .github/workflows/ci.yml)
+Collecting tests/test_app.py
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_app.py _______________________
+ImportError while importing test module 'tests/test_app.py'.
+Traceback:
+src/victim_app/app.py:7: in <module>
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+Note: pyproject.toml dependencies = ["pydantic>=2.7.0"]
+Error: Process completed with exit code 2.

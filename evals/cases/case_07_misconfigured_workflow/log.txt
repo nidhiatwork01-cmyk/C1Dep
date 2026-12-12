@@ -1,0 +1,5 @@
+Run: python -m pip install -e . (in .github/workflows/ci.yml)
+Successfully installed victim-app-0.1.0
+Run: pytest tests/
+/home/runner/work/_temp/run.sh: line 1: pytest: command not found
+Error: Process completed with exit code 127.

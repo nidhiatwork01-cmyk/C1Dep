@@ -1,0 +1,9 @@
+{
+  "case_id": "case_09_logic_bug",
+  "in_scope": false,
+  "category": "out_of_scope",
+  "expected_files": [],
+  "root_cause_keywords": ["logic", "out of scope"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "Out-of-scope application logic bug in calculate_discount (adds discount instead of subtracting)."
+}

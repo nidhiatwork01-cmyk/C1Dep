@@ -1,0 +1,9 @@
+{
+  "case_id": "case_05_broken_lockfile",
+  "in_scope": true,
+  "category": "broken_lockfile",
+  "expected_files": ["requirements.lock"],
+  "root_cause_keywords": ["requirements.lock", "99.99.99", "pyyaml"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "requirements.lock pins a nonexistent pyyaml==99.99.99 version."
+}

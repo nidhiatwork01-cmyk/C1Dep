@@ -1,0 +1,9 @@
+Run: pytest tests/ (configured in .github/workflows/ci.yml, without editable install or PYTHONPATH=src)
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_app.py _______________________
+ImportError while importing test module 'tests/test_app.py'.
+Traceback:
+tests/test_app.py:7: in <module>
+    from victim_app.app import calculate_discount, load_app_config
+E   ModuleNotFoundError: No module named 'victim_app'
+Error: Process completed with exit code 2.

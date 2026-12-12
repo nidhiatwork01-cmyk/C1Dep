@@ -1,0 +1,9 @@
+{
+  "case_id": "case_01_missing_package",
+  "in_scope": true,
+  "category": "missing_package",
+  "expected_files": ["pyproject.toml"],
+  "root_cause_keywords": ["pyyaml", "yaml", "missing"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "pyyaml is imported in src/victim_app/app.py but omitted from pyproject.toml dependencies."
+}

@@ -1,0 +1,9 @@
+{
+  "case_id": "case_08_missing_editable_src",
+  "in_scope": true,
+  "category": "wrong_path",
+  "expected_files": [".github/workflows/ci.yml", "pyproject.toml"],
+  "root_cause_keywords": ["victim_app", "src", "PYTHONPATH"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "Tests fail to import victim_app because src-layout package is not installed editable or on PYTHONPATH."
+}

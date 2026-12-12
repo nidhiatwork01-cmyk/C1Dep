@@ -1,0 +1,9 @@
+{
+  "case_id": "case_07_misconfigured_workflow",
+  "in_scope": true,
+  "category": "misconfigured_workflow",
+  "expected_files": [".github/workflows/ci.yml"],
+  "root_cause_keywords": ["dev", "pytest", "install"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "Workflow runs 'pip install -e .' instead of 'pip install -e \".[dev]\"', so pytest is not installed."
+}

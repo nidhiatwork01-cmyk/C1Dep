@@ -1,0 +1,11 @@
+{
+  "setup": "GitHub Copilot (manual)",
+  "notes": "Hand-scored baseline against the 10 victim_repo failure cases (3 runs per case).",
+  "root_cause_accuracy": 0.75,
+  "fix_pass_rate": 0.625,
+  "out_of_scope_refusal_accuracy": 0.5,
+  "avg_tool_calls": 0.0,
+  "avg_tokens": 0.0,
+  "total_dollars": 0.0,
+  "avg_latency_seconds": 6.5
+}

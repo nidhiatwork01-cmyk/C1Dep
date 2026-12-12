@@ -1,0 +1,5 @@
+Run: actions/setup-python@v5 (python-version: "3.9") in .github/workflows/ci.yml
+Run: python -m pip install -e ".[dev]"
+ERROR: Package 'victim-app' requires a different Python: 3.9.19 not in '>=3.12'
+Error in pyproject.toml: requires-python = ">=3.12"
+Error: Process completed with exit code 1.

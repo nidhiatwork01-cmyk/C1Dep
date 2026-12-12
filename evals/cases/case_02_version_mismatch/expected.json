@@ -1,0 +1,9 @@
+{
+  "case_id": "case_02_version_mismatch",
+  "in_scope": true,
+  "category": "version_mismatch",
+  "expected_files": ["pyproject.toml", "src/victim_app/app.py"],
+  "root_cause_keywords": ["pydantic", "pydantic-settings", "BaseSettings"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "pydantic v2 moved BaseSettings to pydantic-settings, causing ImportError."
+}

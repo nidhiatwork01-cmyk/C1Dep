@@ -1,0 +1,10 @@
+Run: pytest tests/ (via .github/workflows/ci.yml)
+Env configured in .github/workflows/ci.yml: ENVIRONMENT=test
+=================================== FAILURES ===================================
+_____________________________ test_load_app_config _____________________________
+src/victim_app/app.py:21: in load_app_config
+    env_name = os.environ["APP_ENV"]
+E   KeyError: 'APP_ENV'
+=========================== short test summary info ============================
+FAILED tests/test_app.py::test_load_app_config - KeyError: 'APP_ENV'
+Error: Process completed with exit code 1.

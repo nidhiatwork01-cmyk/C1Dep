@@ -1,0 +1,14 @@
+Run: pytest tests/
+=================================== FAILURES ===================================
+_____________________________ test_cache_timing ________________________________
+
+    def test_cache_timing() -> None:
+        elapsed = measure_lookup_seconds()
+>       assert elapsed < 0.01
+E       assert 0.0142 < 0.01
+
+tests/test_timing.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_timing.py::test_cache_timing - assert 0.0142 < 0.01
+Note: Passed on previous run (0.0081s); runner load spiked during CI execution.
+Error: Process completed with exit code 1.

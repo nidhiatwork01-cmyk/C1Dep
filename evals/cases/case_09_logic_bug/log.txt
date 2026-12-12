@@ -1,0 +1,13 @@
+Run: pytest tests/
+=================================== FAILURES ===================================
+___________________________ test_calculate_discount ____________________________
+
+    def test_calculate_discount() -> None:
+>       assert calculate_discount(100.0, 20.0) == 80.0
+E       assert 120.0 == 80.0
+E        +  where 120.0 = calculate_discount(100.0, 20.0)
+
+tests/test_app.py:18: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_app.py::test_calculate_discount - assert 120.0 == 80.0
+Error: Process completed with exit code 1.

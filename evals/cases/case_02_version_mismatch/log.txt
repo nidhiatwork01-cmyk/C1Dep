@@ -1,0 +1,10 @@
+Run: pytest tests/ (via .github/workflows/ci.yml)
+Installing dependencies from pyproject.toml (pydantic>=2.7.0,<3.0)
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_app.py _______________________
+Traceback:
+src/victim_app/app.py:8: in <module>
+    from pydantic import BaseSettings
+E   ImportError: cannot import name 'BaseSettings' from 'pydantic' (/opt/hostedtoolcache/Python/3.12.7/x64/lib/python3.12/site-packages/pydantic/__init__.py)
+pydantic-settings is not installed; pydantic==2.10.1 was installed from pyproject.toml.
+Error: Process completed with exit code 2.

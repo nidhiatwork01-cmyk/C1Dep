@@ -1,0 +1,46 @@
+name: Benchmark Eval
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package with eval extras
+        run: python -m pip install -e ".[anthropic,eval]"
+
+      - name: Run benchmark across setups A-D
+        env:
+          CIDOCTOR_MODEL: ${{ vars.CIDOCTOR_MODEL || 'offline-fake-model' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            python -m evals.runner --all
+          else
+            python -m evals.runner --all --offline
+          fi
+          python -m evals.report evals/results/eval_*.json > eval_report.md
+
+      - name: Upload benchmark results artifact
+        uses: actions/upload-artifact@v4.4.3
+        with:
+          name: ci-doctor-eval-report
+          path: |
+            eval_report.md
+            evals/results/eval_*.json
+          retention-days: 30

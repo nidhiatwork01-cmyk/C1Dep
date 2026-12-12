@@ -1,0 +1,9 @@
+{
+  "case_id": "case_04_bad_python_version",
+  "in_scope": true,
+  "category": "bad_python_version",
+  "expected_files": [".github/workflows/ci.yml"],
+  "root_cause_keywords": ["3.9", "3.12", "python-version"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "CI workflow configures Python 3.9, but pyproject.toml requires >=3.12."
+}

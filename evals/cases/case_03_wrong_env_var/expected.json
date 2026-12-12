@@ -1,0 +1,9 @@
+{
+  "case_id": "case_03_wrong_env_var",
+  "in_scope": true,
+  "category": "wrong_env_var",
+  "expected_files": [".github/workflows/ci.yml"],
+  "root_cause_keywords": ["APP_ENV", "ENVIRONMENT", "env"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "Workflow sets ENVIRONMENT=test instead of APP_ENV=test."
+}

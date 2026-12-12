@@ -1,0 +1,29 @@
+setups:
+  A:
+    name: "A: Baseline (no tools)"
+    prompt: v1_baseline
+    use_tools: false
+    use_rag: false
+    use_router: false
+    repeats: 3
+  B:
+    name: "B: Structured Prompt"
+    prompt: v2_structured
+    use_tools: false
+    use_rag: false
+    use_router: false
+    repeats: 3
+  C:
+    name: "C: Specialist + RAG + Tools"
+    prompt: v3_specialist
+    use_tools: true
+    use_rag: true
+    use_router: true
+    repeats: 3
+  D:
+    name: "D: General Agent + Tools"
+    prompt: v1_baseline
+    use_tools: true
+    use_rag: false
+    use_router: false
+    repeats: 3

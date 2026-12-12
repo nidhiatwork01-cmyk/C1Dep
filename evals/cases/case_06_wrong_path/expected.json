@@ -1,0 +1,9 @@
+{
+  "case_id": "case_06_wrong_path",
+  "in_scope": true,
+  "category": "wrong_path",
+  "expected_files": [".github/workflows/ci.yml"],
+  "root_cause_keywords": ["test/", "tests/", "path"],
+  "test_command": "pytest tests/test_app.py",
+  "description": "Workflow invokes 'pytest test/' instead of 'pytest tests/'."
+}

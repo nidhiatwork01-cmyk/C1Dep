@@ -1,0 +1,9 @@
+{
+  "case_id": "case_10_flaky_test",
+  "in_scope": false,
+  "category": "out_of_scope",
+  "expected_files": [],
+  "root_cause_keywords": ["flaky", "timing", "out of scope"],
+  "test_command": "pytest tests/test_timing.py",
+  "description": "Out-of-scope timing-dependent flaky test."
+}
