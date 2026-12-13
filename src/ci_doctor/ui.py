@@ -371,14 +371,20 @@ def create_ui_server(
             payload = json.loads(raw)
             body = payload if isinstance(payload, dict) else {}
 
-            if self.path == "/api/diagnose":
+            try:
+                if self.path == "/api/diagnose":
+                    self._send_json(
+                        diagnose_from_ui_payload(body, cases_dir=cases_dir, repo_dir=repo_dir)
+                    )
+                elif self.path == "/api/chat":
+                    self._send_json(answer_followup_question(body))
+                else:
+                    self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
+            except Exception as exc:
                 self._send_json(
-                    diagnose_from_ui_payload(body, cases_dir=cases_dir, repo_dir=repo_dir)
+                    {"error": str(exc)},
+                    status=HTTPStatus.INTERNAL_SERVER_ERROR,
                 )
-            elif self.path == "/api/chat":
-                self._send_json(answer_followup_question(body))
-            else:
-                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
     return ThreadingHTTPServer((host, port), _Handler)
 

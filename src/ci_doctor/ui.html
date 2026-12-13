@@ -272,6 +272,10 @@
           })
         });
         const data = await res.json();
+        if (!res.ok || data.error) {
+          timelineArea.innerHTML = `<div class="step"><div class="step-title">Agent Error</div><div class="step-detail">${esc(data.error || "Request failed")}</div></div>`;
+          return;
+        }
         lastResult = data.result;
         await animateTimeline(data.trace || []);
         renderFinalDiagnosis(data);

@@ -53,6 +53,7 @@ def test_cli_fails_cleanly_without_model_env(
 ) -> None:
     log_file = tmp_path / "log.txt"
     log_file.write_text("some error", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CIDOCTOR_MODEL", raising=False)
 
     runner = CliRunner()

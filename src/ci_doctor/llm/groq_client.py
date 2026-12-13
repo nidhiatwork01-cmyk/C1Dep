@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -23,9 +24,14 @@ def _default_post_json(
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30.0) as resp:
-        data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
-        return data
+    try:
+        with urllib.request.urlopen(req, timeout=30.0) as resp:
+            data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
+            return data
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        msg = f"Groq API error {exc.code}: {detail}"
+        raise RuntimeError(msg) from exc
 
 
 class GroqClient:

@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from ci_doctor.config import load_settings
 
 
 @pytest.mark.unit
-def test_load_settings_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_load_settings_defaults_without_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CIDOCTOR_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
 
     settings = load_settings()
