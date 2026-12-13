@@ -84,3 +84,13 @@ def test_resolve_ui_llm_reports_fake_when_unconfigured() -> None:
     setup = SetupConfig(name="C", prompt="v3_specialist", use_tools=True, use_rag=True)
     _, label = resolve_ui_llm(Settings(model=""), setup, use_live=True)
     assert label == "FakeLLM (offline)"
+
+
+@pytest.mark.unit
+def test_resolve_ui_llm_selects_groq_when_groq_key_configured() -> None:
+    from pydantic import SecretStr
+
+    setup = SetupConfig(name="C", prompt="v3_specialist", use_tools=True, use_rag=True)
+    settings = Settings(model="llama-3.3-70b-versatile", groq_api_key=SecretStr("gsk_test"))
+    _, label = resolve_ui_llm(settings, setup, use_live=True)
+    assert label == "GroqClient (llama-3.3-70b-versatile)"

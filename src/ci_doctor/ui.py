@@ -17,6 +17,7 @@ from ci_doctor.agent.router import ScopeRouter
 from ci_doctor.config import Settings, load_settings
 from ci_doctor.llm.anthropic_client import AnthropicClient
 from ci_doctor.llm.base import LLMClient
+from ci_doctor.llm.groq_client import GroqClient
 from ci_doctor.publish.github_pr import format_diagnosis_comment
 from ci_doctor.rag.ingest import ingest_cases
 from ci_doctor.rag.store import InMemoryRetriever
@@ -142,24 +143,29 @@ def resolve_ui_llm(
     if injected_llm is not None:
         return injected_llm, type(injected_llm).__name__
 
-    if use_live and settings.anthropic_api_key is not None and settings.model.strip():
-        return (
-            AnthropicClient(api_key=settings.anthropic_api_key.get_secret_value()),
-            f"AnthropicClient ({settings.model})",
-        )
+    if use_live and settings.model.strip():
+        if settings.anthropic_api_key is not None:
+            return (
+                AnthropicClient(api_key=settings.anthropic_api_key.get_secret_value()),
+                f"AnthropicClient ({settings.model})",
+            )
+        if settings.groq_api_key is not None:
+            return (
+                GroqClient(api_key=settings.groq_api_key.get_secret_value()),
+                f"GroqClient ({settings.model})",
+            )
     return make_offline_fake_llm_for_setup(setup), "FakeLLM (offline)"
 
 
 def get_status_payload() -> dict[str, object]:
-    """Return whether live AnthropicClient is configured or FakeLLM is active."""
+    """Return whether a live LLMClient (Anthropic or Groq) is configured or FakeLLM is active."""
     settings = load_settings()
-    live_available = settings.anthropic_api_key is not None and bool(settings.model.strip())
-    return {
-        "live_available": live_available,
-        "llm_backend": (
-            f"AnthropicClient ({settings.model})" if live_available else "FakeLLM (offline)"
-        ),
-    }
+    has_model = bool(settings.model.strip())
+    if has_model and settings.anthropic_api_key is not None:
+        return {"live_available": True, "llm_backend": f"AnthropicClient ({settings.model})"}
+    if has_model and settings.groq_api_key is not None:
+        return {"live_available": True, "llm_backend": f"GroqClient ({settings.model})"}
+    return {"live_available": False, "llm_backend": "FakeLLM (offline)"}
 
 
 def diagnose_from_ui_payload(

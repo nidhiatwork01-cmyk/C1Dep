@@ -12,6 +12,7 @@ from ci_doctor.agent.core import DiagnoseAgent
 from ci_doctor.config import Settings, load_settings
 from ci_doctor.llm.anthropic_client import AnthropicClient
 from ci_doctor.llm.base import LLMClient
+from ci_doctor.llm.groq_client import GroqClient
 from ci_doctor.publish.base import ProposedEdit, PRPublisher
 from ci_doctor.publish.github_pr import GitHubPRPublisher, format_diagnosis_comment
 from ci_doctor.sources.file_source import FileLogSource
@@ -41,13 +42,13 @@ def run_diagnosis(
     resolved_llm: LLMClient
     if llm is not None:
         resolved_llm = llm
+    elif settings.anthropic_api_key is not None:
+        resolved_llm = AnthropicClient(api_key=settings.anthropic_api_key.get_secret_value())
+    elif settings.groq_api_key is not None:
+        resolved_llm = GroqClient(api_key=settings.groq_api_key.get_secret_value())
     else:
-        api_key = (
-            settings.anthropic_api_key.get_secret_value()
-            if settings.anthropic_api_key is not None
-            else None
-        )
-        resolved_llm = AnthropicClient(api_key=api_key)
+        msg = "Set ANTHROPIC_API_KEY or GROQ_API_KEY in your environment."
+        raise ValueError(msg)
 
     source = FileLogSource(log_file, repository=repository)
     run_logs = source.fetch_logs(run_id)

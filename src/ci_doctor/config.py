@@ -24,6 +24,10 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("ANTHROPIC_API_KEY", "CIDOCTOR_ANTHROPIC_API_KEY"),
     )
+    groq_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GROQ_API_KEY", "CIDOCTOR_GROQ_API_KEY"),
+    )
     github_token: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("GITHUB_TOKEN", "CIDOCTOR_GITHUB_TOKEN"),
