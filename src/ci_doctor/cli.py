@@ -128,6 +128,17 @@ def diagnose(
 
 
 @app.command()
+def ui(
+    port: Annotated[int, typer.Option("--port")] = 8765,
+    no_browser: Annotated[bool, typer.Option("--no-browser")] = False,
+) -> None:
+    """Launch the interactive CI Doctor web dashboard."""
+    from ci_doctor.ui import launch_ui
+
+    launch_ui(port=port, open_browser=not no_browser)
+
+
+@app.command()
 def version() -> None:
     """Print CI Doctor version."""
     from ci_doctor import __version__

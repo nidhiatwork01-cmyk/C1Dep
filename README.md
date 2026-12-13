@@ -81,13 +81,18 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-### 2. Run the Offline End-to-End Demo (No API Keys Needed)
+### 2. Launch the Interactive Web Dashboard (No PowerShell Needed)
+
+- **Windows**: Double-click **`Launch CI Doctor.bat`** in the project folder.
+- **Or from any terminal**: `ci-doctor ui` (opens `http://127.0.0.1:8765` in your browser).
+
+You can pick any of the 10 benchmark cases (or paste your own log / prompt-injection test), run Specialist + RAG + Tools or Baseline, and inspect the diagnosis, redacted secrets, blocked edits, cost breakdown, and benchmark table live.
+
+### 3. Run the CLI Demo (Optional)
 
 ```bash
 python scripts/demo.py
 ```
-
-You will see structured `run_id` JSON logs, RAG + file-inspection tool calls, a formatted GitHub PR diagnosis comment, token/dollar cost tracking, and `dry_run=True` safety confirmation.
 
 ### 3. Run the Full Quality Suite & Benchmark
 
