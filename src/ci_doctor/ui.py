@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import uuid
 import webbrowser
@@ -10,18 +11,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-
-from evals.report import SummaryRow, load_copilot_row, summarize_report
-from evals.runner import (
-    CASES_DIR,
-    RESULTS_DIR,
-    VICTIM_REPO_DIR,
-    EvalRunReport,
-    SetupConfig,
-    load_setups,
-    make_offline_fake_llm_for_setup,
-)
-from evals.scoring import load_eval_cases
 
 from ci_doctor.agent.core import DiagnoseAgent
 from ci_doctor.agent.router import ScopeRouter
@@ -36,6 +25,22 @@ from ci_doctor.tools.check_python_version import CheckPythonVersionTool
 from ci_doctor.tools.read_file import ReadFileTool
 from ci_doctor.tools.registry import ToolRegistry
 from ci_doctor.tools.search_failures import SearchFailuresTool
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if (_REPO_ROOT / "evals").is_dir() and str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from evals.report import SummaryRow, load_copilot_row, summarize_report  # noqa: E402
+from evals.runner import (  # noqa: E402
+    CASES_DIR,
+    RESULTS_DIR,
+    VICTIM_REPO_DIR,
+    EvalRunReport,
+    SetupConfig,
+    load_setups,
+    make_offline_fake_llm_for_setup,
+)
+from evals.scoring import load_eval_cases  # noqa: E402
 
 _UI_HTML_PATH = Path(__file__).resolve().with_name("ui.html")
 
