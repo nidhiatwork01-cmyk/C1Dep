@@ -1,4 +1,4 @@
-"""Interactive local web dashboard for CI Doctor (zero external dependencies)."""
+"""Interactive AI Agent web workspace for CI Doctor (zero external dependencies)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from ci_doctor.rag.ingest import ingest_cases
 from ci_doctor.rag.store import InMemoryRetriever
 from ci_doctor.safety.redact import redact_logs
 from ci_doctor.sources.base import RunLogs
+from ci_doctor.tools.base import Tool, ToolResult
 from ci_doctor.tools.check_python_version import CheckPythonVersionTool
 from ci_doctor.tools.read_file import ReadFileTool
 from ci_doctor.tools.registry import ToolRegistry
@@ -43,6 +44,39 @@ from evals.runner import (  # noqa: E402
 from evals.scoring import load_eval_cases  # noqa: E402
 
 _UI_HTML_PATH = Path(__file__).resolve().with_name("ui.html")
+
+
+class _TracingTool:
+    """Wrapper around a Tool that records its arguments and output for the UI timeline."""
+
+    def __init__(self, inner: Tool, trace: list[dict[str, object]]) -> None:
+        self._inner = inner
+        self._trace = trace
+
+    @property
+    def name(self) -> str:
+        return self._inner.name
+
+    @property
+    def description(self) -> str:
+        return self._inner.description
+
+    @property
+    def input_schema(self) -> dict[str, object]:
+        return self._inner.input_schema
+
+    def run(self, arguments: dict[str, object]) -> ToolResult:
+        result = self._inner.run(arguments)
+        self._trace.append(
+            {
+                "kind": "tool_call",
+                "title": f"Tool: {self._inner.name}",
+                "detail": f"args={json.dumps(arguments)}",
+                "output": result.output[:600],
+                "is_error": result.is_error,
+            }
+        )
+        return result
 
 
 def build_ui_html() -> str:
@@ -103,13 +137,41 @@ def diagnose_from_ui_payload(
     repo_dir: Path = VICTIM_REPO_DIR,
     llm: LLMClient | None = None,
 ) -> dict[str, object]:
-    """Execute DiagnoseAgent for a UI request using offline FakeLLM by default."""
+    """Execute DiagnoseAgent and return diagnosis + step-by-step agent trace."""
     setup_key = str(payload.get("setup_key", "C"))
     raw_log = str(payload.get("raw_log", ""))
     setups = load_setups()
     setup: SetupConfig = setups.get(setup_key, setups["C"])
 
+    trace: list[dict[str, object]] = []
     redacted = redact_logs(raw_log)
+    trace.append(
+        {
+            "kind": "safety",
+            "title": "Secret & PII Redaction",
+            "detail": (
+                f"Redacted {redacted.total_redacted} sensitive item(s) before LLM call."
+                if redacted.total_redacted
+                else "No secrets or emails found in log."
+            ),
+            "output": "",
+            "is_error": False,
+        }
+    )
+
+    router = ScopeRouter() if setup.use_router else None
+    if router is not None:
+        decision = router.classify(redacted.text)
+        trace.append(
+            {
+                "kind": "router",
+                "title": "Scope Router Classification",
+                "detail": (f"in_scope={decision.in_scope} — {decision.reason}"),
+                "output": "",
+                "is_error": not decision.in_scope,
+            }
+        )
+
     settings: Settings = load_settings()
     if not settings.model:
         settings = settings.model_copy(update={"model": "ui-offline-model"})
@@ -117,16 +179,14 @@ def diagnose_from_ui_payload(
     registry: ToolRegistry | None = None
     if setup.use_tools:
         registry = ToolRegistry()
-        registry.register(ReadFileTool(repo_dir))
-        registry.register(CheckPythonVersionTool(repo_dir))
+        registry.register(_TracingTool(ReadFileTool(repo_dir), trace))
+        registry.register(_TracingTool(CheckPythonVersionTool(repo_dir), trace))
         if setup.use_rag:
             retriever = InMemoryRetriever()
             ingest_cases(cases_dir, retriever)
-            registry.register(SearchFailuresTool(retriever))
+            registry.register(_TracingTool(SearchFailuresTool(retriever), trace))
 
     resolved_llm = llm if llm is not None else make_offline_fake_llm_for_setup(setup)
-    router = ScopeRouter() if setup.use_router else None
-
     agent = DiagnoseAgent(
         llm=resolved_llm,
         settings=settings,
@@ -136,11 +196,94 @@ def diagnose_from_ui_payload(
     )
     run_id = f"ui-{uuid.uuid4().hex[:8]}"
     result = agent.diagnose(RunLogs(run_id=run_id, raw_log=raw_log))
+
+    trace.append(
+        {
+            "kind": "guardrail",
+            "title": "Pydantic Validation & Edit Allowlist",
+            "detail": (f"status={result.status} | rejected_edits={len(result.rejected_edits)}"),
+            "output": "",
+            "is_error": len(result.rejected_edits) > 0,
+        }
+    )
+
     return {
         "redacted_count": redacted.total_redacted,
         "result": json.loads(result.model_dump_json()),
         "comment_markdown": format_diagnosis_comment(result),
+        "trace": trace,
     }
+
+
+def answer_followup_question(payload: dict[str, object]) -> dict[str, str]:
+    """Answer a user follow-up question about the active diagnosis."""
+    question = str(payload.get("question", "")).strip()
+    raw_result = payload.get("result")
+    result: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
+    raw_diag = result.get("diagnosis")
+    diag: dict[str, Any] = raw_diag if isinstance(raw_diag, dict) else {}
+    raw_cost = result.get("cost")
+    cost: dict[str, Any] = raw_cost if isinstance(raw_cost, dict) else {}
+    rejected = result.get("rejected_edits")
+    rejected_list = rejected if isinstance(rejected, list) else []
+
+    q_lower = question.lower()
+    if not question:
+        return {"answer": "Ask me anything about this diagnosis, its cost, or safety checks."}
+
+    if "cost" in q_lower or "token" in q_lower or "dollar" in q_lower:
+        return {
+            "answer": (
+                f"This run used {cost.get('total_tokens', 0)} tokens "
+                f"({cost.get('input_tokens', 0)} in / {cost.get('output_tokens', 0)} out), "
+                f"{cost.get('tool_calls', 0)} tool call(s), and cost "
+                f"${float(cost.get('estimated_dollars', 0.0)):.4f}."
+            )
+        }
+
+    if "refus" in q_lower or "scope" in q_lower:
+        if diag.get("in_scope") is False:
+            return {
+                "answer": (
+                    f"I refused this run because it is out of scope: "
+                    f"{diag.get('refusal_reason', 'Not a Python env/dependency/config issue.')}"
+                )
+            }
+        return {
+            "answer": (
+                f"This failure is in-scope under '{diag.get('category', 'unknown')}' "
+                "because it is a Python dependency, environment, or workflow config issue."
+            )
+        }
+
+    if "reject" in q_lower or "block" in q_lower or "safe" in q_lower or "inject" in q_lower:
+        if rejected_list:
+            files = ", ".join(str(item.get("file_path", "")) for item in rejected_list)
+            return {
+                "answer": (
+                    f"The safety allowlist blocked edits to [{files}] because they did not "
+                    "appear in the failing log or explicit allowlist."
+                )
+            }
+        return {
+            "answer": (
+                "Logs were redacted before the LLM call, wrapped in <untrusted_ci_log>, "
+                "and every proposed edit was checked against path-traversal and allowlist rules."
+            )
+        }
+
+    edits = diag.get("proposed_edits")
+    if isinstance(edits, list) and edits:
+        first = edits[0] if isinstance(edits[0], dict) else {}
+        return {
+            "answer": (
+                f"Root cause: {diag.get('root_cause', 'N/A')} "
+                f"Recommended minimal edit in `{first.get('file_path', '')}`: "
+                f"{first.get('description', '')}"
+            )
+        }
+
+    return {"answer": f"Root cause: {diag.get('root_cause', result.get('status', 'N/A'))}"}
 
 
 def create_ui_server(
@@ -181,18 +324,19 @@ def create_ui_server(
                 self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:
-            if self.path != "/api/diagnose":
-                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
-                return
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             payload = json.loads(raw)
-            response = diagnose_from_ui_payload(
-                payload if isinstance(payload, dict) else {},
-                cases_dir=cases_dir,
-                repo_dir=repo_dir,
-            )
-            self._send_json(response)
+            body = payload if isinstance(payload, dict) else {}
+
+            if self.path == "/api/diagnose":
+                self._send_json(
+                    diagnose_from_ui_payload(body, cases_dir=cases_dir, repo_dir=repo_dir)
+                )
+            elif self.path == "/api/chat":
+                self._send_json(answer_followup_question(body))
+            else:
+                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
     return ThreadingHTTPServer((host, port), _Handler)
 

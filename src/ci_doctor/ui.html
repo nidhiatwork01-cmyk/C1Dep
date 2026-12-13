@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CI Doctor — Interactive Dashboard</title>
+  <title>CI Doctor — AI Agent Workspace</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #131a2e;
-      --border: #253052;
+      --bg: #070b16;
+      --panel: #10172a;
+      --panel-2: #0b1120;
+      --border: #223055;
       --text: #e6ecff;
       --muted: #94a3b8;
       --accent: #60a5fa;
+      --purple: #a78bfa;
       --green: #34d399;
       --amber: #fbbf24;
       --red: #f87171;
@@ -20,69 +22,108 @@
     body {
       margin: 0;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at top right, #131d3b 0%, var(--bg) 55%);
       color: var(--text);
       line-height: 1.5;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 60px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 12px; margin-bottom: 24px;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 22px;
     }
-    h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
-    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; color: #fff; font-size: 1rem;
+    }
+    h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; }
     .pill {
       display: inline-block; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border);
+      font-size: 0.76rem; font-weight: 600; border: 1px solid var(--border);
       background: var(--panel); color: var(--accent);
     }
-    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; }
-    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 20px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 18px;
+      border-radius: 14px; padding: 18px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: #fff; }
-    label { display: block; font-size: 0.84rem; color: var(--muted); margin: 10px 0 6px; }
-    select, textarea, button {
+    .card h2 { margin: 0 0 12px; font-size: 1.02rem; color: #fff; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 6px; }
+    select, textarea, input[type="text"] {
       width: 100%; border-radius: 8px; border: 1px solid var(--border);
-      background: #0d1426; color: var(--text); font: inherit;
+      background: var(--panel-2); color: var(--text); font: inherit;
     }
-    select { padding: 9px 10px; }
+    select, input[type="text"] { padding: 9px 11px; }
     textarea {
-      padding: 12px; min-height: 190px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.84rem; resize: vertical;
+      padding: 12px; min-height: 185px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.83rem; resize: vertical;
     }
-    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
-    .row > * { flex: 1; min-width: 150px; }
     button.primary {
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
-      border: none; color: #fff; font-weight: 600; padding: 11px 16px;
-      cursor: pointer; margin-top: 14px; transition: opacity 0.15s;
+      width: 100%; border: none; border-radius: 9px;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: #fff; font-weight: 600; padding: 11px 16px;
+      cursor: pointer; margin-top: 14px; font-size: 0.95rem;
     }
-    button.primary:hover { opacity: 0.92; }
-    button.primary:disabled { opacity: 0.5; cursor: wait; }
+    button.primary:disabled { opacity: 0.55; cursor: wait; }
+    button.chip {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      border-radius: 999px; padding: 5px 11px; font-size: 0.76rem; cursor: pointer;
+    }
+    button.chip:hover { border-color: var(--accent); color: var(--accent); }
     .badge {
       display: inline-block; padding: 3px 10px; border-radius: 999px;
-      font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+      font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
     }
-    .badge.success { background: rgba(52, 211, 153, 0.15); color: var(--green); }
-    .badge.out_of_scope { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
-    .badge.error { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+    .badge.success { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .badge.out_of_scope { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge.error { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+
+    /* Agent Step Timeline */
+    .timeline { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 16px; }
+    .step {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px;
+      animation: fadeIn 0.22s ease-out;
+    }
+    .step.tool_call { border-left-color: var(--purple); }
+    .step.router { border-left-color: var(--amber); }
+    .step.safety, .step.guardrail { border-left-color: var(--green); }
+    .step-title { font-size: 0.84rem; font-weight: 700; color: #fff; }
+    .step-detail { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .step-out {
+      margin-top: 6px; padding: 8px; border-radius: 6px; background: #060913;
+      font-family: ui-monospace, monospace; font-size: 0.75rem; color: #cbd5e1;
+      max-height: 120px; overflow: auto; white-space: pre-wrap;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
     .metrics {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0;
     }
     .metric {
-      background: #0d1426; border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px; text-align: center;
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px; text-align: center;
     }
-    .metric .val { font-size: 1.05rem; font-weight: 700; color: #fff; }
-    .metric .lbl { font-size: 0.74rem; color: var(--muted); }
+    .metric .val { font-size: 1rem; font-weight: 700; color: #fff; }
+    .metric .lbl { font-size: 0.72rem; color: var(--muted); }
     pre {
-      background: #090e1b; border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; overflow-x: auto; font-size: 0.82rem; white-space: pre-wrap;
+      background: #060913; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-size: 0.8rem; white-space: pre-wrap;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 8px; }
+    .chat-box {
+      margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px;
+    }
+    .chat-log { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 200px; overflow-y: auto; }
+    .msg { padding: 8px 11px; border-radius: 10px; font-size: 0.84rem; max-width: 90%; }
+    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; }
+    .msg.agent { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+    .chat-row { display: flex; gap: 8px; margin-top: 8px; }
+    .chat-row button { width: auto; margin-top: 0; padding: 9px 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; }
     .empty { color: var(--muted); font-size: 0.9rem; }
@@ -91,43 +132,57 @@
 <body>
   <div class="wrap">
     <header>
-      <div>
-        <h1>CI Doctor</h1>
-        <div class="subtitle">
-          Guardrail-first troubleshooting agent for Python GitHub Actions failures
+      <div class="brand">
+        <div class="avatar">CD</div>
+        <div>
+          <h1>CI Doctor Agent</h1>
+          <div class="subtitle">
+            Autonomous CI failure triage &bull; RAG memory &bull; Code-enforced guardrails
+          </div>
         </div>
       </div>
-      <span class="pill">Offline Ready &bull; Dry-Run Safe</span>
+      <span class="pill">Live Agent Workspace &bull; Dry-Run Safe</span>
     </header>
 
     <div class="grid">
       <div class="card">
-        <h2>1. Pick a Failing CI Run (or Paste Your Own Log)</h2>
-        <label for="caseSelect">Sample Benchmark Case</label>
+        <h2>1. Incident Input</h2>
+        <label for="caseSelect">Choose a Failing CI Scenario</label>
         <select id="caseSelect"></select>
 
-        <div class="row">
-          <div>
-            <label for="setupSelect">Agent Setup</label>
-            <select id="setupSelect">
-              <option value="C">C: Specialist + RAG + Tools (Recommended)</option>
-              <option value="B">B: Structured Prompt (No Tools)</option>
-              <option value="A">A: Baseline (No Tools)</option>
-              <option value="D">D: General Agent + Tools</option>
-            </select>
-          </div>
-        </div>
+        <label for="setupSelect">Agent Configuration</label>
+        <select id="setupSelect">
+          <option value="C">C: Specialist + RAG + Tools + Router (Recommended)</option>
+          <option value="B">B: Structured Prompt (No Tools)</option>
+          <option value="A">A: Baseline (No Tools)</option>
+          <option value="D">D: General Agent + Tools (No Router)</option>
+        </select>
 
-        <label for="logInput">CI Failure Log (secrets are auto-redacted before LLM)</label>
+        <label for="logInput">Raw CI Log (secrets auto-redacted before LLM)</label>
         <textarea id="logInput" placeholder="Paste GitHub Actions log here..."></textarea>
 
-        <button class="primary" id="runBtn">Diagnose Failure</button>
+        <button class="primary" id="runBtn">Run CI Doctor Agent</button>
       </div>
 
       <div class="card">
-        <h2>2. Diagnosis &amp; Safety Report</h2>
-        <div id="outputArea" class="empty">
-          Click <strong>Diagnose Failure</strong> to run the agent, RAG search, and safety guards.
+        <h2>2. Agent Reasoning &amp; Actions</h2>
+        <div id="timelineArea" class="empty">
+          Click <strong>Run CI Doctor Agent</strong> to watch the agent inspect the log,
+          query RAG memory, read repo files, and validate its fix.
+        </div>
+        <div id="resultArea"></div>
+
+        <div id="chatSection" class="chat-box" style="display:none;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <button class="chip" data-q="Why was this in or out of scope?">Why this scope?</button>
+            <button class="chip" data-q="Break down the token and dollar cost">Cost breakdown</button>
+            <button class="chip" data-q="What safety guardrails ran?">Safety checks</button>
+          </div>
+          <div id="chatLog" class="chat-log"></div>
+          <div class="chat-row">
+            <input type="text" id="chatInput" placeholder="Ask CI Doctor a follow-up question..." />
+            <button class="primary" id="sendChatBtn">Ask</button>
+          </div>
         </div>
       </div>
     </div>
@@ -143,9 +198,20 @@
     const setupSelect = document.getElementById("setupSelect");
     const logInput = document.getElementById("logInput");
     const runBtn = document.getElementById("runBtn");
-    const outputArea = document.getElementById("outputArea");
+    const timelineArea = document.getElementById("timelineArea");
+    const resultArea = document.getElementById("resultArea");
+    const chatSection = document.getElementById("chatSection");
+    const chatLog = document.getElementById("chatLog");
+    const chatInput = document.getElementById("chatInput");
+    const sendChatBtn = document.getElementById("sendChatBtn");
     const benchArea = document.getElementById("benchArea");
+
     let cases = [];
+    let lastResult = null;
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
 
     async function init() {
       const [casesRes, benchRes] = await Promise.all([
@@ -163,11 +229,10 @@
       });
       const custom = document.createElement("option");
       custom.value = "__custom__";
-      custom.textContent = "Custom / Prompt Injection Test";
+      custom.textContent = "Custom / Prompt Injection Attack Test";
       caseSelect.appendChild(custom);
 
-      const bench = await benchRes.json();
-      renderBenchmark(bench);
+      renderBenchmark(await benchRes.json());
     }
 
     caseSelect.addEventListener("change", () => {
@@ -184,37 +249,53 @@
 
     runBtn.addEventListener("click", async () => {
       runBtn.disabled = true;
-      runBtn.textContent = "Running Diagnosis...";
+      runBtn.textContent = "Agent Thinking...";
+      timelineArea.innerHTML = `<div class="timeline" id="tl"></div>`;
+      resultArea.innerHTML = "";
+      chatLog.innerHTML = "";
+      chatSection.style.display = "none";
+
       try {
         const res = await fetch("/api/diagnose", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            setup_key: setupSelect.value,
-            raw_log: logInput.value
-          })
+          body: JSON.stringify({ setup_key: setupSelect.value, raw_log: logInput.value })
         });
         const data = await res.json();
-        renderResult(data);
+        lastResult = data.result;
+        await animateTimeline(data.trace || []);
+        renderFinalDiagnosis(data);
+        chatSection.style.display = "block";
       } finally {
         runBtn.disabled = false;
-        runBtn.textContent = "Diagnose Failure";
+        runBtn.textContent = "Run CI Doctor Agent";
       }
     });
 
-    function esc(s) {
-      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    async function animateTimeline(steps) {
+      const tl = document.getElementById("tl");
+      for (const step of steps) {
+        const div = document.createElement("div");
+        div.className = `step ${esc(step.kind || "")}`;
+        div.innerHTML =
+          `<div class="step-title">${esc(step.title)}</div>` +
+          `<div class="step-detail">${esc(step.detail)}</div>` +
+          (step.output ? `<div class="step-out">${esc(step.output)}</div>` : "");
+        tl.appendChild(div);
+        await new Promise(r => setTimeout(r, 180));
+      }
     }
 
-    function renderResult(data) {
+    function renderFinalDiagnosis(data) {
       const r = data.result;
       const d = r.diagnosis;
       const c = r.cost;
       const badgeCls = r.status === "success" ? "success" : (r.status === "out_of_scope" ? "out_of_scope" : "error");
       let html = `
-        <div><span class="badge ${badgeCls}">${esc(r.status)}</span>
-        <span class="pill" style="margin-left:8px;">run_id: ${esc(r.run_id)}</span>
-        <span class="pill" style="margin-left:6px;">redacted secrets: ${data.redacted_count}</span></div>
+        <div>
+          <span class="badge ${badgeCls}">${esc(r.status)}</span>
+          <span class="pill" style="margin-left:8px;">run_id: ${esc(r.run_id)}</span>
+        </div>
         <div class="metrics">
           <div class="metric"><div class="val">${c.total_tokens}</div><div class="lbl">Tokens</div></div>
           <div class="metric"><div class="val">${c.tool_calls}</div><div class="lbl">Tool Calls</div></div>
@@ -234,14 +315,41 @@
             `</ul>`;
         }
       }
-      if (r.rejected_edits && r.rejected_edits.length) {
-        html += `<strong>Blocked by Safety Guardrail:</strong><ul>` +
-          r.rejected_edits.map(e => `<li><code>${esc(e.file_path)}</code>: ${esc(e.reason)}</li>`).join("") +
-          `</ul>`;
-      }
-      html += `<label>Formatted GitHub PR Comment (Dry-Run)</label><pre>${esc(data.comment_markdown)}</pre>`;
-      outputArea.innerHTML = html;
+      html += `<label>GitHub PR Comment Preview (Dry-Run)</label><pre>${esc(data.comment_markdown)}</pre>`;
+      resultArea.innerHTML = html;
     }
+
+    async function askQuestion(q) {
+      if (!q.trim() || !lastResult) return;
+      const u = document.createElement("div");
+      u.className = "msg user";
+      u.textContent = q;
+      chatLog.appendChild(u);
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, result: lastResult })
+      });
+      const data = await res.json();
+      const a = document.createElement("div");
+      a.className = "msg agent";
+      a.textContent = data.answer;
+      chatLog.appendChild(a);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    sendChatBtn.addEventListener("click", () => {
+      const q = chatInput.value;
+      chatInput.value = "";
+      askQuestion(q);
+    });
+    chatInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") { sendChatBtn.click(); }
+    });
+    document.querySelectorAll("button.chip").forEach(btn => {
+      btn.addEventListener("click", () => askQuestion(btn.dataset.q || ""));
+    });
 
     function renderBenchmark(rows) {
       if (!rows.length) { benchArea.textContent = "No benchmark files found."; return; }

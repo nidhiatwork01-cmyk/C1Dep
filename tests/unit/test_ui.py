@@ -22,7 +22,7 @@ def test_ui_server_serves_html_cases_benchmark_and_diagnose() -> None:
         with urllib.request.urlopen(f"{base}/") as resp:
             html = resp.read().decode("utf-8")
             assert "CI Doctor" in html
-            assert "Diagnose Failure" in html
+            assert "Run CI Doctor Agent" in html
 
         with urllib.request.urlopen(f"{base}/api/cases") as resp:
             cases = json.loads(resp.read().decode("utf-8"))
@@ -52,6 +52,19 @@ def test_ui_server_serves_html_cases_benchmark_and_diagnose() -> None:
             assert data["result"]["status"] == "success"
             assert data["result"]["cost"]["tool_calls"] == 2
             assert "## CI Doctor Diagnosis" in data["comment_markdown"]
+            assert len(data["trace"]) >= 4
+
+        chat_req = urllib.request.Request(
+            f"{base}/api/chat",
+            data=json.dumps({"question": "What was the cost?", "result": data["result"]}).encode(
+                "utf-8"
+            ),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(chat_req) as resp:
+            chat_data = json.loads(resp.read().decode("utf-8"))
+            assert "tokens" in chat_data["answer"]
     finally:
         server.shutdown()
         server.server_close()
