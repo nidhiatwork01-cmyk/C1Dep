@@ -24,7 +24,16 @@ class CheckPythonVersionTool:
 
     @property
     def input_schema(self) -> dict[str, object]:
-        return {"type": "object", "properties": {}}
+        return {
+            "type": "object",
+            "properties": {
+                "manifest": {
+                    "type": "string",
+                    "description": "Manifest filename to inspect (default: pyproject.toml).",
+                    "default": "pyproject.toml",
+                }
+            },
+        }
 
     def run(self, arguments: dict[str, object]) -> ToolResult:
         pyproject = self._root_dir / "pyproject.toml"

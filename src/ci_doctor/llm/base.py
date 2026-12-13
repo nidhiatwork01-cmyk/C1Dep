@@ -7,6 +7,15 @@ from typing import Literal, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True, slots=True)
+class ToolCallRequest:
+    """A tool invocation requested by the model."""
+
+    id: str
+    name: str
+    arguments: dict[str, object]
+
+
+@dataclass(frozen=True, slots=True)
 class LLMMessage:
     """A single chat message exchanged with an LLM."""
 
@@ -14,15 +23,7 @@ class LLMMessage:
     content: str
     tool_call_id: str | None = None
     tool_name: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ToolCallRequest:
-    """A tool invocation requested by the model."""
-
-    id: str
-    name: str
-    arguments: dict[str, object]
+    tool_calls: tuple[ToolCallRequest, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

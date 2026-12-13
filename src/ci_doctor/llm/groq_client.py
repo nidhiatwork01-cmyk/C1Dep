@@ -67,7 +67,26 @@ class GroqClient:
                     {
                         "role": "tool",
                         "tool_call_id": msg.tool_call_id or "",
+                        "name": msg.tool_name or "",
                         "content": msg.content,
+                    }
+                )
+            elif msg.role == "assistant" and msg.tool_calls:
+                chat_messages.append(
+                    {
+                        "role": "assistant",
+                        "content": msg.content,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.name,
+                                    "arguments": json.dumps(tc.arguments),
+                                },
+                            }
+                            for tc in msg.tool_calls
+                        ],
                     }
                 )
             else:

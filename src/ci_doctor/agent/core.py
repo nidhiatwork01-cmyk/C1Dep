@@ -269,8 +269,13 @@ class DiagnoseAgent:
             if not response.tool_calls or self._tools is None:
                 return response, None
 
-            if response.content:
-                messages.append(LLMMessage(role="assistant", content=response.content))
+            messages.append(
+                LLMMessage(
+                    role="assistant",
+                    content=response.content,
+                    tool_calls=response.tool_calls,
+                )
+            )
 
             for call in response.tool_calls:
                 breach = self._check_budget(tracker)
