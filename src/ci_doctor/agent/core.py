@@ -191,6 +191,7 @@ class DiagnoseAgent:
             diagnosis.proposed_edits,
             log_text=redacted.text,
             allowlist=self._allowlist,
+            category=diagnosis.category,
         )
         if rejected_edits:
             logger.warning(
@@ -200,6 +201,21 @@ class DiagnoseAgent:
             )
 
         clean_diagnosis = diagnosis.model_copy(update={"proposed_edits": accepted_edits})
+        if clean_diagnosis.in_scope and diagnosis.proposed_edits and not accepted_edits:
+            logger.warning(
+                "All proposed edits were rejected by safety guardrails",
+                event="no_valid_fix",
+            )
+            return RunResult(
+                run_id=run_id,
+                status="no_valid_fix",
+                diagnosis=clean_diagnosis,
+                cost=tracker.snapshot(),
+                rejected_edits=rejected_edits,
+                error_message="All proposed edits were rejected by safety guardrails.",
+                partial=True,
+            )
+
         status: RunStatus = "out_of_scope" if not clean_diagnosis.in_scope else "success"
         logger.info("Completed diagnosis", event="run_complete", status=status)
         return RunResult(

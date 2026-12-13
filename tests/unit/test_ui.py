@@ -7,8 +7,10 @@ import threading
 import urllib.request
 
 import pytest
+from evals.runner import SetupConfig
 
-from ci_doctor.ui import create_ui_server
+from ci_doctor.config import Settings
+from ci_doctor.ui import create_ui_server, resolve_ui_llm
 
 
 @pytest.mark.unit
@@ -46,9 +48,16 @@ def test_ui_server_serves_html_cases_benchmark_and_diagnose() -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        with urllib.request.urlopen(f"{base}/api/status") as resp:
+            status_data = json.loads(resp.read().decode("utf-8"))
+            assert "llm_backend" in status_data
+
         with urllib.request.urlopen(req) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             assert data["redacted_count"] >= 1
+            assert data["llm_backend"] == "FakeLLM (offline)"
+            cost = data["result"]["cost"]
+            assert cost["total_tokens"] == cost["input_tokens"] + cost["output_tokens"]
             assert data["result"]["status"] == "success"
             assert data["result"]["cost"]["tool_calls"] == 2
             assert "## CI Doctor Diagnosis" in data["comment_markdown"]
@@ -68,3 +77,10 @@ def test_ui_server_serves_html_cases_benchmark_and_diagnose() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.unit
+def test_resolve_ui_llm_reports_fake_when_unconfigured() -> None:
+    setup = SetupConfig(name="C", prompt="v3_specialist", use_tools=True, use_rag=True)
+    _, label = resolve_ui_llm(Settings(model=""), setup, use_live=True)
+    assert label == "FakeLLM (offline)"

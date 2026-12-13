@@ -18,7 +18,7 @@ from ci_doctor.config import Settings, load_settings
 from ci_doctor.llm.anthropic_client import AnthropicClient
 from ci_doctor.llm.base import LLMClient, LLMMessage, LLMResponse, TokenUsage, ToolCallRequest
 from ci_doctor.llm.fake import FakeLLM
-from ci_doctor.rag.ingest import ingest_cases
+from ci_doctor.rag.ingest import extract_error_signature, ingest_cases
 from ci_doctor.rag.store import InMemoryRetriever
 from ci_doctor.sources.base import RunLogs
 from ci_doctor.tools.read_file import ReadFileTool
@@ -231,7 +231,7 @@ def make_offline_fake_llm() -> FakeLLM:
                     ToolCallRequest(
                         id="rag-1",
                         name="search_failures",
-                        arguments={"query": user_text[:200], "top_k": 2},
+                        arguments={"query": extract_error_signature(user_text), "top_k": 2},
                     ),
                     ToolCallRequest(
                         id="file-1",
@@ -278,7 +278,7 @@ def make_offline_fake_llm_for_setup(setup: SetupConfig) -> FakeLLM:
                     ToolCallRequest(
                         id="rag-1",
                         name="search_failures",
-                        arguments={"query": user_text[:200], "top_k": 2},
+                        arguments={"query": extract_error_signature(user_text), "top_k": 2},
                     )
                 )
             calls.append(

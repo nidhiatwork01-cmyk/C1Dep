@@ -11,8 +11,9 @@ from ci_doctor.tools.base import ToolResult
 class SearchFailuresTool:
     """Tool that retrieves similar past CI failures from a Retriever."""
 
-    def __init__(self, retriever: Retriever) -> None:
+    def __init__(self, retriever: Retriever, *, default_min_score: float = 0.1) -> None:
         self._retriever = retriever
+        self._default_min_score = default_min_score
 
     @property
     def name(self) -> str:
@@ -36,6 +37,11 @@ class SearchFailuresTool:
                     "description": "Maximum number of similar failures to return (1-10).",
                     "default": 3,
                 },
+                "min_score": {
+                    "type": "number",
+                    "description": "Minimum similarity score threshold (0.0-1.0).",
+                    "default": 0.1,
+                },
             },
             "required": ["query"],
         }
@@ -49,7 +55,15 @@ class SearchFailuresTool:
         top_k = raw_top_k if isinstance(raw_top_k, int) and not isinstance(raw_top_k, bool) else 3
         top_k = max(1, min(top_k, 10))
 
-        records = self._retriever.search(query.strip(), top_k=top_k)
+        raw_min = arguments.get("min_score", self._default_min_score)
+        min_score = (
+            float(raw_min)
+            if isinstance(raw_min, (int, float)) and not isinstance(raw_min, bool)
+            else self._default_min_score
+        )
+        min_score = max(0.0, min(min_score, 1.0))
+
+        records = self._retriever.search(query.strip(), top_k=top_k, min_score=min_score)
         payload = [
             {
                 "case_id": r.case_id,

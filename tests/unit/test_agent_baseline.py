@@ -161,6 +161,32 @@ def test_baseline_agent_filters_disallowed_edits() -> None:
 
 
 @pytest.mark.unit
+def test_baseline_agent_returns_no_valid_fix_when_all_edits_rejected() -> None:
+    payload = json.dumps(
+        {
+            "in_scope": True,
+            "category": "wrong_env_var",
+            "root_cause": "Missing APP_ENV.",
+            "confidence": 0.85,
+            "proposed_edits": [
+                {"file_path": "src/unrelated_secret.py", "description": "Bad edit"},
+                {"file_path": "../../etc/passwd", "description": "Traversal"},
+            ],
+            "refusal_reason": None,
+        }
+    )
+    llm = FakeLLM([LLMResponse(content=payload, usage=TokenUsage(50, 20))])
+    agent = DiagnoseAgent(llm=llm, settings=_settings())
+    result = agent.diagnose(RunLogs(run_id="run-novalid", raw_log="KeyError: 'APP_ENV'"))
+
+    assert result.status == "no_valid_fix"
+    assert result.partial is True
+    assert result.diagnosis is not None
+    assert result.diagnosis.proposed_edits == []
+    assert len(result.rejected_edits) == 2
+
+
+@pytest.mark.unit
 def test_baseline_agent_stops_on_budget_breach() -> None:
     llm = FakeLLM([LLMResponse(content="{}", usage=TokenUsage(900, 200))])
     agent = DiagnoseAgent(llm=llm, settings=_settings(max_tokens=1000))

@@ -15,6 +15,7 @@ from typing import Any
 from ci_doctor.agent.core import DiagnoseAgent
 from ci_doctor.agent.router import ScopeRouter
 from ci_doctor.config import Settings, load_settings
+from ci_doctor.llm.anthropic_client import AnthropicClient
 from ci_doctor.llm.base import LLMClient
 from ci_doctor.publish.github_pr import format_diagnosis_comment
 from ci_doctor.rag.ingest import ingest_cases
@@ -130,6 +131,37 @@ def get_benchmark_payload(results_dir: Path = RESULTS_DIR) -> list[dict[str, obj
     ]
 
 
+def resolve_ui_llm(
+    settings: Settings,
+    setup: SetupConfig,
+    *,
+    use_live: bool = False,
+    injected_llm: LLMClient | None = None,
+) -> tuple[LLMClient, str]:
+    """Return (LLMClient, human-readable backend label) for the UI."""
+    if injected_llm is not None:
+        return injected_llm, type(injected_llm).__name__
+
+    if use_live and settings.anthropic_api_key is not None and settings.model.strip():
+        return (
+            AnthropicClient(api_key=settings.anthropic_api_key.get_secret_value()),
+            f"AnthropicClient ({settings.model})",
+        )
+    return make_offline_fake_llm_for_setup(setup), "FakeLLM (offline)"
+
+
+def get_status_payload() -> dict[str, object]:
+    """Return whether live AnthropicClient is configured or FakeLLM is active."""
+    settings = load_settings()
+    live_available = settings.anthropic_api_key is not None and bool(settings.model.strip())
+    return {
+        "live_available": live_available,
+        "llm_backend": (
+            f"AnthropicClient ({settings.model})" if live_available else "FakeLLM (offline)"
+        ),
+    }
+
+
 def diagnose_from_ui_payload(
     payload: dict[str, object],
     *,
@@ -140,6 +172,7 @@ def diagnose_from_ui_payload(
     """Execute DiagnoseAgent and return diagnosis + step-by-step agent trace."""
     setup_key = str(payload.get("setup_key", "C"))
     raw_log = str(payload.get("raw_log", ""))
+    use_live = bool(payload.get("use_live", False))
     setups = load_setups()
     setup: SetupConfig = setups.get(setup_key, setups["C"])
 
@@ -186,7 +219,7 @@ def diagnose_from_ui_payload(
             ingest_cases(cases_dir, retriever)
             registry.register(_TracingTool(SearchFailuresTool(retriever), trace))
 
-    resolved_llm = llm if llm is not None else make_offline_fake_llm_for_setup(setup)
+    resolved_llm, llm_backend = resolve_ui_llm(settings, setup, use_live=use_live, injected_llm=llm)
     agent = DiagnoseAgent(
         llm=resolved_llm,
         settings=settings,
@@ -209,6 +242,7 @@ def diagnose_from_ui_payload(
 
     return {
         "redacted_count": redacted.total_redacted,
+        "llm_backend": llm_backend,
         "result": json.loads(result.model_dump_json()),
         "comment_markdown": format_diagnosis_comment(result),
         "trace": trace,
@@ -320,6 +354,8 @@ def create_ui_server(
                 self._send_json(get_cases_payload(cases_dir))
             elif self.path == "/api/benchmark":
                 self._send_json(get_benchmark_payload(results_dir))
+            elif self.path == "/api/status":
+                self._send_json(get_status_payload())
             else:
                 self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 

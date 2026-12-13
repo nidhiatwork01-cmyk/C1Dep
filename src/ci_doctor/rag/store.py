@@ -26,8 +26,8 @@ class InMemoryRetriever:
             count += 1
         return count
 
-    def search(self, query: str, *, top_k: int = 3) -> list[FailureRecord]:
-        """Return up to top_k most similar FailureRecords."""
+    def search(self, query: str, *, top_k: int = 3, min_score: float = 0.0) -> list[FailureRecord]:
+        """Return up to top_k most similar FailureRecords with score >= min_score."""
         if top_k <= 0 or not self._items:
             return []
 
@@ -35,6 +35,8 @@ class InMemoryRetriever:
         scored: list[tuple[float, FailureRecord]] = []
         for rec, vec in self._items:
             score = cosine_similarity(query_vec, vec)
+            if score < min_score:
+                continue
             scored.append(
                 (
                     score,
@@ -102,8 +104,8 @@ class ChromaRetriever:
         self._collection.upsert(ids=ids, documents=documents, metadatas=metadatas)
         return len(ids)
 
-    def search(self, query: str, *, top_k: int = 3) -> list[FailureRecord]:
-        """Query ChromaDB for top_k similar past failures."""
+    def search(self, query: str, *, top_k: int = 3, min_score: float = 0.0) -> list[FailureRecord]:
+        """Query ChromaDB for top_k similar past failures with score >= min_score."""
         if top_k <= 0:
             return []
         raw = self._collection.query(query_texts=[query], n_results=top_k)
@@ -114,6 +116,8 @@ class ChromaRetriever:
         for idx, meta in enumerate(metadatas):
             dist = float(distances[idx]) if idx < len(distances) else 1.0
             similarity = round(max(0.0, 1.0 - dist), 4)
+            if similarity < min_score:
+                continue
             results.append(
                 FailureRecord(
                     case_id=str(meta.get("case_id", "")),

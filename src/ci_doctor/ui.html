@@ -141,7 +141,7 @@
           </div>
         </div>
       </div>
-      <span class="pill">Live Agent Workspace &bull; Dry-Run Safe</span>
+      <span class="pill" id="llmPill">LLM: Checking... &bull; Dry-Run Safe</span>
     </header>
 
     <div class="grid">
@@ -205,19 +205,25 @@
     const chatInput = document.getElementById("chatInput");
     const sendChatBtn = document.getElementById("sendChatBtn");
     const benchArea = document.getElementById("benchArea");
+    const llmPill = document.getElementById("llmPill");
 
     let cases = [];
     let lastResult = null;
+    let liveAvailable = false;
 
     function esc(s) {
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
     async function init() {
-      const [casesRes, benchRes] = await Promise.all([
+      const [casesRes, benchRes, statusRes] = await Promise.all([
         fetch("/api/cases"),
-        fetch("/api/benchmark")
+        fetch("/api/benchmark"),
+        fetch("/api/status")
       ]);
+      const status = await statusRes.json();
+      liveAvailable = Boolean(status.live_available);
+      llmPill.textContent = `LLM: ${status.llm_backend} • Dry-Run Safe`;
       cases = await casesRes.json();
       cases.forEach((c, idx) => {
         const opt = document.createElement("option");
@@ -259,7 +265,11 @@
         const res = await fetch("/api/diagnose", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ setup_key: setupSelect.value, raw_log: logInput.value })
+          body: JSON.stringify({
+            setup_key: setupSelect.value,
+            raw_log: logInput.value,
+            use_live: liveAvailable
+          })
         });
         const data = await res.json();
         lastResult = data.result;
@@ -289,18 +299,20 @@
     function renderFinalDiagnosis(data) {
       const r = data.result;
       const d = r.diagnosis;
-      const c = r.cost;
+      const c = r.cost || {};
+      const totalTokens = c.total_tokens ?? ((c.input_tokens || 0) + (c.output_tokens || 0));
       const badgeCls = r.status === "success" ? "success" : (r.status === "out_of_scope" ? "out_of_scope" : "error");
       let html = `
         <div>
           <span class="badge ${badgeCls}">${esc(r.status)}</span>
           <span class="pill" style="margin-left:8px;">run_id: ${esc(r.run_id)}</span>
+          <span class="pill" style="margin-left:6px;">LLM: ${esc(data.llm_backend || "FakeLLM")}</span>
         </div>
         <div class="metrics">
-          <div class="metric"><div class="val">${c.total_tokens}</div><div class="lbl">Tokens</div></div>
-          <div class="metric"><div class="val">${c.tool_calls}</div><div class="lbl">Tool Calls</div></div>
-          <div class="metric"><div class="val">$${c.estimated_dollars.toFixed(4)}</div><div class="lbl">Est. Cost</div></div>
-          <div class="metric"><div class="val">${c.wall_time_seconds.toFixed(3)}s</div><div class="lbl">Latency</div></div>
+          <div class="metric"><div class="val">${totalTokens}</div><div class="lbl">Total Tokens</div></div>
+          <div class="metric"><div class="val">${c.tool_calls || 0}</div><div class="lbl">Tool Calls</div></div>
+          <div class="metric"><div class="val">$${Number(c.estimated_dollars || 0).toFixed(4)}</div><div class="lbl">Est. Cost</div></div>
+          <div class="metric"><div class="val">${Number(c.wall_time_seconds || 0).toFixed(3)}s</div><div class="lbl">Latency</div></div>
         </div>
       `;
       if (d) {

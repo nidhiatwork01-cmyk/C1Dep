@@ -15,7 +15,7 @@ class EvalCaseExpected(BaseModel):
 
     case_id: str
     in_scope: bool
-    category: str
+    category: FailureCategory
     expected_files: list[str] = Field(default_factory=list)
     root_cause_keywords: list[str] = Field(default_factory=list)
     test_command: str = "pytest"
@@ -106,7 +106,7 @@ def score_run(
             expected_summary=expected.description,
         )
 
-    category_match = diag.category.value == expected.category
+    category_match = diag.category == expected.category
     lower_cause = diag.root_cause.lower()
     keyword_match = (
         any(kw.lower() in lower_cause for kw in expected.root_cause_keywords)

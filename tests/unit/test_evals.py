@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from evals.report import render_markdown_report
 from evals.runner import CASES_DIR, make_offline_fake_llm, run_eval
-from evals.scoring import load_eval_cases, score_run
+from evals.scoring import EvalCaseExpected, load_eval_cases, score_run
+from pydantic import ValidationError
 
 from ci_doctor.config import Settings
 from ci_doctor.cost.tracker import CostTracker
@@ -87,3 +88,9 @@ def test_runner_and_report_offline(tmp_path: Path) -> None:
     assert "A: Baseline (no tools)" in md
     assert "GitHub Copilot (manual)" in md
     assert "## Failure Analysis" in md
+
+
+@pytest.mark.unit
+def test_eval_case_expected_enforces_strict_category_enum() -> None:
+    with pytest.raises(ValidationError):
+        EvalCaseExpected(case_id="bad", in_scope=True, category="not_a_real_category")  # type: ignore[arg-type]

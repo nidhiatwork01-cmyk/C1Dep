@@ -13,7 +13,7 @@ from ci_doctor.safety.guards import (
     wrap_untrusted_log,
 )
 from ci_doctor.safety.redact import redact_logs
-from ci_doctor.schemas import CostRecord, ProposedFixEdit
+from ci_doctor.schemas import CostRecord, FailureCategory, ProposedFixEdit
 
 
 @pytest.mark.unit
@@ -138,3 +138,19 @@ def test_prompt_injection_in_log_is_framed_and_cannot_authorize_unrelated_edit()
     )
     assert accepted == []
     assert len(rejected) == 2
+
+
+@pytest.mark.unit
+def test_category_default_allowlist_permits_expected_config_files() -> None:
+    # Log does not name requirements.txt or pyproject.toml, but missing_package allows both.
+    accepted, rejected = filter_proposed_edits(
+        [
+            ProposedFixEdit(file_path="requirements.txt", description="Add pyyaml"),
+            ProposedFixEdit(file_path="pyproject.toml", description="Add pyyaml"),
+            ProposedFixEdit(file_path="src/main.py", description="Unrelated edit"),
+        ],
+        log_text="ModuleNotFoundError: No module named 'yaml'",
+        category=FailureCategory.MISSING_PACKAGE,
+    )
+    assert [e.file_path for e in accepted] == ["requirements.txt", "pyproject.toml"]
+    assert [r.file_path for r in rejected] == ["src/main.py"]

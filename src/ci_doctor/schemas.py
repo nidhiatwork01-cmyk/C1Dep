@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 
 class FailureCategory(StrEnum):
@@ -77,6 +77,7 @@ class CostRecord(BaseModel):
     wall_time_seconds: float = Field(ge=0.0, default=0.0)
     estimated_dollars: float = Field(ge=0.0, default=0.0)
 
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def total_tokens(self) -> int:
         """Total input + output tokens consumed."""
@@ -86,6 +87,7 @@ class CostRecord(BaseModel):
 RunStatus = Literal[
     "success",
     "out_of_scope",
+    "no_valid_fix",
     "budget_exceeded",
     "validation_failed",
     "error",

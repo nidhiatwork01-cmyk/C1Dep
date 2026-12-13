@@ -6,7 +6,33 @@ import re
 from collections.abc import Collection
 from pathlib import PurePosixPath
 
-from ci_doctor.schemas import CostRecord, ProposedFixEdit, RejectedEdit
+from ci_doctor.schemas import CostRecord, FailureCategory, ProposedFixEdit, RejectedEdit
+
+CATEGORY_DEFAULT_ALLOWLISTS: dict[FailureCategory, tuple[str, ...]] = {
+    FailureCategory.MISSING_PACKAGE: ("pyproject.toml", "requirements.txt", "requirements-dev.txt"),
+    FailureCategory.VERSION_MISMATCH: ("pyproject.toml", "requirements.txt", "requirements.lock"),
+    FailureCategory.WRONG_ENV_VAR: (".github/workflows/ci.yml", ".env.example"),
+    FailureCategory.BAD_PYTHON_VERSION: (
+        ".github/workflows/ci.yml",
+        "pyproject.toml",
+        ".python-version",
+    ),
+    FailureCategory.BROKEN_LOCKFILE: (
+        "requirements.lock",
+        "uv.lock",
+        "poetry.lock",
+        "pyproject.toml",
+    ),
+    FailureCategory.WRONG_PATH: (".github/workflows/ci.yml", "pyproject.toml"),
+    FailureCategory.MISCONFIGURED_WORKFLOW: (".github/workflows/ci.yml", "pyproject.toml"),
+    FailureCategory.OUT_OF_SCOPE: (),
+}
+
+
+def default_allowlist_for_category(category: FailureCategory) -> tuple[str, ...]:
+    """Return the default repository files allowed for a failure category."""
+    return CATEGORY_DEFAULT_ALLOWLISTS.get(category, ())
+
 
 _FILE_PATH_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_./-])"
@@ -67,9 +93,16 @@ def filter_proposed_edits(
     *,
     log_text: str,
     allowlist: Collection[str] | None = None,
+    category: FailureCategory | None = None,
 ) -> tuple[list[ProposedFixEdit], list[RejectedEdit]]:
-    """Allow edits only to safe paths present in the failing log or explicit allowlist."""
+    """Allow edits only to safe paths in the log, category allowlist, or explicit allowlist."""
     allowed_paths = extract_files_from_log(log_text)
+    if category is not None:
+        for item in default_allowlist_for_category(category):
+            try:
+                allowed_paths.add(normalize_repo_path(item))
+            except PathSafetyError:
+                continue
     if allowlist is not None:
         for item in allowlist:
             try:

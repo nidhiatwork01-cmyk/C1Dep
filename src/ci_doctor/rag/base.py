@@ -23,6 +23,6 @@ class FailureRecord:
 class Retriever(Protocol):
     """Interface for retrieving similar past CI failures."""
 
-    def search(self, query: str, *, top_k: int = 3) -> list[FailureRecord]:
-        """Return up to top_k past failures most similar to query."""
+    def search(self, query: str, *, top_k: int = 3, min_score: float = 0.0) -> list[FailureRecord]:
+        """Return up to top_k past failures with similarity >= min_score."""
         ...
