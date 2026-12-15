@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import uuid
@@ -381,20 +382,26 @@ def create_ui_server(
                 else:
                     self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
             except Exception as exc:
-                self._send_json(
-                    {"error": str(exc)},
-                    status=HTTPStatus.INTERNAL_SERVER_ERROR,
+                msg = str(exc)
+                status = (
+                    HTTPStatus.TOO_MANY_REQUESTS
+                    if "429" in msg
+                    else HTTPStatus.INTERNAL_SERVER_ERROR
                 )
+                self._send_json({"error": msg}, status=status)
 
     return ThreadingHTTPServer((host, port), _Handler)
 
 
 def launch_ui(*, host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:
     """Start the local web UI server and optionally open the browser."""
-    server = create_ui_server(host=host, port=port)
-    url = f"http://{host}:{port}"
+    env_port = os.environ.get("PORT")
+    resolved_port = int(env_port) if env_port else port
+    resolved_host = os.environ.get("HOST", "0.0.0.0" if env_port else host)
+    server = create_ui_server(host=resolved_host, port=resolved_port)
+    url = f"http://{resolved_host}:{resolved_port}"
     print(f"CI Doctor UI running at {url} (Press Ctrl+C to stop)")
-    if open_browser:
+    if open_browser and not env_port:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()

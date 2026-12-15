@@ -158,6 +158,12 @@
           <option value="D">D: General Agent + Tools (No Router)</option>
         </select>
 
+        <label for="modeSelect">LLM Execution Mode</label>
+        <select id="modeSelect">
+          <option value="auto">Auto (Live API if configured, else Offline FakeLLM)</option>
+          <option value="offline">Offline Demo (FakeLLM — instant, zero rate limits)</option>
+        </select>
+
         <label for="logInput">Raw CI Log (secrets auto-redacted before LLM)</label>
         <textarea id="logInput" placeholder="Paste GitHub Actions log here..."></textarea>
 
@@ -196,6 +202,7 @@
   <script>
     const caseSelect = document.getElementById("caseSelect");
     const setupSelect = document.getElementById("setupSelect");
+    const modeSelect = document.getElementById("modeSelect");
     const logInput = document.getElementById("logInput");
     const runBtn = document.getElementById("runBtn");
     const timelineArea = document.getElementById("timelineArea");
@@ -262,18 +269,22 @@
       chatSection.style.display = "none";
 
       try {
+        const useLive = modeSelect.value === "auto" ? liveAvailable : false;
         const res = await fetch("/api/diagnose", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             setup_key: setupSelect.value,
             raw_log: logInput.value,
-            use_live: liveAvailable
+            use_live: useLive
           })
         });
         const data = await res.json();
         if (!res.ok || data.error) {
-          timelineArea.innerHTML = `<div class="step"><div class="step-title">Agent Error</div><div class="step-detail">${esc(data.error || "Request failed")}</div></div>`;
+          const hint = res.status === 429
+            ? "Groq free-tier rate limit reached (8,000 TPM). Wait ~15s and retry, or switch LLM Execution Mode to Offline Demo."
+            : (data.error || "Request failed");
+          timelineArea.innerHTML = `<div class="step"><div class="step-title">Agent Error (${res.status})</div><div class="step-detail">${esc(hint)}</div></div>`;
           return;
         }
         lastResult = data.result;

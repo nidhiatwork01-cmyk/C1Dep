@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: ci-doctor
+    runtime: docker
+    plan: free
+    envVars:
+      - key: CIDOCTOR_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
